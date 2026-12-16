@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>SukiOffice v4 — Kantor Pusat Tim Agen Muse</title>
-<meta name="description" content="Kantor virtual 3D Suki Apps: 9 ruangan, 13 agen Muse berperan, papan tugas lokal, dan mode 2D cadangan.">
+<title>SukiOffice v6 — Kantor 3D Live Tim Agen Suki</title>
+<meta name="description" content="Kantor virtual 3D Suki Apps: 9 ruangan, 20 agen roster resmi, data live papan MCP Kantor lewat proxy server-side, panel task A2A, dan mode 2D cadangan.">
 <style>
 :root{
   --bg:#171512; --bg2:#211d18; --surface:#29241e; --surface2:#332c24; --line:#4a4034;
@@ -106,7 +106,7 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
     <div class="brand">
       <div class="logo">SO</div>
       <div>
-        <h1>SukiOffice v4</h1>
+        <h1>SukiOffice v6</h1>
         <p>Kantor Pusat Tim Agen Muse • Suki Apps • Kendari</p>
       </div>
     </div>
@@ -124,13 +124,13 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
       <div id="scene" aria-hidden="true"></div>
       <div class="plan2d" id="plan2d" aria-label="Denah kantor 2D"></div>
       <div class="hud" aria-label="Ringkasan kantor">
-        <div class="chip"><span class="dot"></span><b id="hudAgents">0</b>&nbsp;agen aktif</div>
-        <div class="chip"><b id="hudTasks">0</b>&nbsp;tugas jalan</div>
-        <div class="chip bad"><b id="hudBlocked">0</b>&nbsp;<span id="hudBlockedLabel">blocked</span></div>
+        <div class="chip"><span class="dot"></span><b id="hudAgents">…</b>&nbsp;agen aktif</div>
+        <div class="chip"><b id="hudTasks">…</b>&nbsp;tugas jalan</div>
+        <div class="chip bad"><b id="hudBlocked">…</b>&nbsp;<span id="hudBlockedLabel">blocked</span></div>
         <div class="chip"><b id="hudFps">--</b>&nbsp;FPS</div>
         <div class="chip"><b id="hudCalls">--</b>&nbsp;draw calls</div>
         <div class="chip"><b id="hudRoom">Lobby</b></div>
-        <div class="chip" id="feedBadge"><b>Mode lokal</b></div>
+        <div class="chip" id="feedBadge"><b>Memuat data papan…</b></div>
         <div class="chip" id="modelChip"><b>Model 3D</b>&nbsp;prosedural</div>
       </div>
       <div class="bubble" id="bubble" hidden></div>
@@ -148,7 +148,7 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
       <section class="ceo-strip" aria-label="Ringkasan CEO">
         <h2>Ringkasan Direktur</h2>
         <p id="ceoText">Memuat data lokal kantor…</p>
-        <div class="status-counts" id="ceoCounts"></div>
+        <div class="status-counts" id="ceoCounts"></div><p style="margin-top:10px;font-size:11px">v6 • 16 Des 2026 — data live via proxy <b>/api/feed</b>, roster 20 agen, pencarian agen, panel task A2A, HUD offline jujur, optimasi HP A5s. v5 — GLB, tur, papan pengumuman, ticker.</p>
       </section>
       <div class="tabs" role="tablist">
         <button class="tab-btn active" data-tab="crew" type="button">Crew</button>
@@ -157,7 +157,8 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
       </div>
       <div class="panel-body">
         <section id="tab-crew">
-          <p class="section-note">13 agen dikonfigurasi dari satu array <b>AGENTS</b>. Klik agen untuk teleport ke ruangannya, memfokuskan kamera, dan membuka profil.</p>
+          <p class="section-note">20 agen roster resmi papan. Klik agen untuk teleport, fokus kamera, dan membuka profil + panel task A2A.</p>
+          <div class="search-box"><input class="field" id="agentSearch" type="search" placeholder="Cari agen: ketik nama, peran, atau departemen…" aria-label="Pencarian agen"></div>
           <div id="crewList"></div>
         </section>
         <section id="tab-tasks" hidden>
@@ -170,7 +171,7 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
             </select>
             <button class="primary" type="submit">Simpan tugas</button>
           </form>
-          <p class="section-note" id="liveNote" hidden>Data asli dari MCP Kantor — ubah lewat agenmu. Papan ini tampil-saja dan diperbarui otomatis tiap menit.</p>
+          <p class="section-note" id="liveNote" hidden>Data asli dari MCP Kantor — ubah lewat agenmu. Papan ini tampil-saja dan diperbarui otomatis berkala.</p>
           <div class="kanban" id="kanban"></div>
         </section>
         <section id="tab-activity" hidden>
@@ -188,7 +189,7 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
     <div class="sub" id="modalKicker">Detail</div>
     <h2 id="modalTitle">Detail</h2>
     <p id="modalBody"></p>
-    <div class="detail-grid" id="modalGrid"></div>
+    <div class="detail-grid" id="modalGrid"></div><div id="modalExtra"></div>
     <div class="modal-actions" id="modalActions"></div>
   </div>
 </div>
@@ -199,33 +200,42 @@ body.light .stage{background:radial-gradient(circle at 50% 15%,#fff6df 0,#eadfc9
 </script>
 <script type="module">
 /* =====================================================================
-   SukiOffice v4 — Kantor Pusat Tim Agen Muse
+   SukiOffice v6 — Kantor 3D Live Tim Agen Suki
    Semua avatar, panel Crew, penerima Kanban, dan bubble bicara digerakkan
    oleh SATU konfigurasi AGENTS di bawah. Ubah status/currentTask di sini,
    maka seluruh kantor ikut berubah. Owner masih placeholder pilot.
    ===================================================================== */
 const AGENTS = [
-  {id:'direktur', name:'Dirga', callsign:'DIR-01', role:'Direktur', room:'direktur', color:0xc4502a, shirt:'#c4502a', status:'meeting', currentTask:'Memimpin prioritas kantor dan menyetujui arah kerja Suki Apps.', owner:'Menunggu pilot'},
+  {id:'komisaris', name:'Widia', callsign:'KOM-01', role:'Komisaris', dept:'komisaris', room:'direktur', color:0xb7791f, shirt:'#b7791f', status:'idle', currentTask:'Mengawasi arah dan verifikasi laporan kantor.', owner:'Wati'},
+  {id:'dirut', name:'Iqraa', callsign:'DIRUT-01', role:'Direktur Utama', dept:'direktur', room:'direktur', color:0x7c2d12, shirt:'#7c2d12', status:'meeting', currentTask:'Memimpin kantor dan verifikasi akhir pekerjaan agen.', owner:'Arip'},
+  {id:'waskita', name:'Waskita', callsign:'STR-01', role:'Asisten Strategi Dirut', dept:'direktur', room:'direktur', color:0x365314, shirt:'#365314', status:'working', currentTask:'Memeriksa rencana strategi sebelum dieksekusi.', owner:'Menunggu pilot'},
+  {id:'direktur', name:'Dirga', callsign:'DIR-01', role:'Direktur', room:'direktur', color:0xc4502a, shirt:'#c4502a', status:'meeting', currentTask:'Memimpin prioritas kantor dan menyetujui arah kerja Suki Apps.', owner:'Shofir'},
   {id:'penasihat', name:'Laras', callsign:'CEO-02', role:'Penasihat CEO', room:'direktur', color:0x8b7bb8, shirt:'#8b7bb8', status:'working', currentTask:'Menyusun nasihat keputusan untuk Direktur berdasarkan data kantor lokal.', owner:'Menunggu pilot'},
   {id:'manajer', name:'Bara', callsign:'MGR-01', role:'Manajer', room:'operasi', color:0x4a6fa5, shirt:'#4a6fa5', status:'working', currentTask:'Mengubah prioritas menjadi daftar kerja yang terukur untuk semua studio.', owner:'Menunggu pilot'},
   {id:'koordinator', name:'Rani', callsign:'COR-01', role:'Koordinator', room:'operasi', color:0x2a9d8f, shirt:'#2a9d8f', status:'meeting', currentTask:'Menyelaraskan jadwal, dependensi, dan serah-terima antaragen.', owner:'Menunggu pilot'},
   {id:'administrasi', name:'Tania', callsign:'ADM-01', role:'Administrasi', room:'operasi', color:0xbfa77f, shirt:'#bfa77f', status:'working', currentTask:'Merapikan dokumen, arsip, dan catatan tindak lanjut kantor.', owner:'Menunggu pilot'},
-  {id:'galih', name:'Galih', callsign:'DEV-01', role:'Programmer', room:'dev', color:0x2f6b3a, shirt:'#2f6b3a', status:'working', currentTask:'Membangun fondasi SukiOffice v4 satu file tanpa build step.', owner:'Menunggu pilot'},
-  {id:'desainer', name:'Salsa', callsign:'DSN-01', role:'Desainer', room:'dev', color:0xe56b8c, shirt:'#e56b8c', status:'working', currentTask:'Menjaga bahasa visual Warm Muse tetap hangat, jelas, dan konsisten.', owner:'Menunggu pilot'},
+  {id:'galih', name:'Galih', callsign:'DEV-01', role:'Programmer', room:'dev', color:0x2f6b3a, shirt:'#2f6b3a', status:'working', currentTask:'Membangun fondasi SukiOffice satu file tanpa build step.', owner:'Menunggu pilot'},
+  {id:'desainer', name:'Salsa', callsign:'DSN-01', role:'Desainer', room:'dev', color:0xe56b8c, shirt:'#e56b8c', status:'working', currentTask:'Menjaga bahasa visual Warm Muse tetap hangat, jelas, dan konsisten.', owner:'Sancaka'},
   {id:'security', name:'Bagas', callsign:'SEC-01', role:'Security', room:'analis', color:0x3a3f44, shirt:'#3a3f44', status:'working', currentTask:'Memeriksa batas akses, keamanan aset, dan risiko pada alur kantor.', owner:'Menunggu pilot'},
   {id:'auditor', name:'Fajar', callsign:'AUD-01', role:'Auditor', room:'analis', color:0x8a5a33, shirt:'#8a5a33', status:'review', currentTask:'Menguji bukti pekerjaan dan memastikan klaim sesuai hasil yang terlihat.', owner:'Menunggu pilot'},
   {id:'analyst', name:'Intan', callsign:'ANL-01', role:'Analyst', room:'analis', color:0xd9a514, shirt:'#d9a514', status:'working', currentTask:'Mengubah angka tugas lokal menjadi ringkasan keputusan yang mudah dibaca.', owner:'Menunggu pilot'},
   {id:'editor', name:'Yoga', callsign:'VID-01', role:'Editor Video', room:'konten', color:0xe07b24, shirt:'#e07b24', status:'working', currentTask:'Menyiapkan alur penyuntingan video dan daftar pemeriksaan kualitas konten.', owner:'Menunggu pilot'},
   {id:'dimas', name:'Dimas', callsign:'MKT-01', role:'Marketing/Sales', room:'konten', color:0x3a9bd6, shirt:'#3a9bd6', status:'working', currentTask:'Menjalankan kampanye peluncuran produk fokus: GrahaOS, Suki Apps, Suki Studio Web, dan Hermes Agent by Suki.', owner:'Menunggu pilot'},
+  {id:'ren', name:'Ren', callsign:'3D-01', role:'Asisten Desainer 3D & Video', dept:'dev', room:'dev', color:0x0f766e, shirt:'#0f766e', status:'working', currentTask:'Membangun dan merombak visual 3D SukiOffice.', owner:'Kiki'},
+  {id:'mario', name:'Mario', callsign:'DSN-00', role:'Kepala Desainer', dept:'dev', room:'dev', color:0x9d174d, shirt:'#9d174d', status:'working', currentTask:'Memimpin desain dan audit visual kantor.', owner:'Menunggu pilot'},
+  {id:'humas', name:'Gibran', callsign:'HUM-01', role:'Kepala Humas', dept:'konten', room:'konten', color:0x1d4ed8, shirt:'#1d4ed8', status:'working', currentTask:'Komunikasi publik dan patroli pengumuman kantor.', owner:'Jepaaar'},
+  {id:'oyen', name:'Oyen', callsign:'OYN-20', role:'Spesialis Video, Desain & Editing', dept:'konten', room:'konten', color:0xea580c, shirt:'#ea580c', status:'working', currentTask:'Video, desain, editing, dan infrastruktur agen A2A.', owner:'Syarief Widia'},
   {id:'putri', name:'Putri', callsign:'SOS-01', role:'Holder Sosmed', room:'konten', color:0x57c98a, shirt:'#57c98a', status:'working', currentTask:'Memantau komentar dan tren, membalas engagement untuk produk fokus Suki Apps.', owner:'Menunggu pilot'}
 ];
 
+const DEPT_BY_ID={direktur:'direktur',penasihat:'direktur',manajer:'operasi',koordinator:'operasi',administrasi:'operasi',galih:'dev',desainer:'dev',security:'analis',auditor:'analis',analyst:'analis',editor:'konten',dimas:'konten',putri:'konten'};
+AGENTS.forEach(a=>{ if(!a.dept) a.dept=DEPT_BY_ID[a.id]||a.room; });
 const ROOMS = [
   {id:'lobby', name:'Lobby', short:'Lobby', size:[15,11], wall:'#6b4a35', floor:'#8a6a4f', accent:'#ff6b4a', desc:'Lobi, resepsionis, bendera Indonesia, dan galeri produk Suki Apps.', spots:[[-4,2.5],[0,3.5],[4,2.5]]},
-  {id:'direktur', name:'Ruang Direktur', short:'Direktur', size:[14,10], wall:'#50382c', floor:'#77563d', accent:'#e9c46a', desc:'Meja besar Direktur, Penasihat CEO, dan ringkasan keputusan.', spots:[[-2.7,0.8],[2.7,0.8],[-3.5,3],[3.5,3]]},
+  {id:'direktur', name:'Ruang Direktur', short:'Direktur', size:[14,10], wall:'#50382c', floor:'#77563d', accent:'#e9c46a', desc:'Meja besar Direktur, Penasihat CEO, dan ringkasan keputusan.', spots:[[-4.2,0.8],[-1.5,3.1],[1.5,3.1],[4.2,0.8],[0,0.6]]},
   {id:'dev', name:'Studio Dev & Desain', short:'Dev & Desain', size:[16,11], wall:'#29443f', floor:'#59665d', accent:'#2ec4b6', desc:'Klaster meja programmer dan sudut desainer dengan papan contoh warna.', spots:[[-4.5,1.5],[0,1.5],[4.5,1.5],[-5,-2.5],[5,-2.5]]},
   {id:'operasi', name:'Ruang Rapat & Operasi', short:'Rapat & Ops', size:[15,10], wall:'#3d4657', floor:'#68707a', accent:'#6ccff6', desc:'Meja operasi, kursi rapat, dan whiteboard tugas kantor.', spots:[[-4,2.8],[0,3.2],[4,2.8],[-4,-3],[4,-3]]},
-  {id:'konten', name:'Studio Konten', short:'Konten', size:[15,11], wall:'#4b2d43', floor:'#6f5968', accent:'#ff8a5c', desc:'Video wall, meja editor, dan meja holder sosial media & marketing.', spots:[[-3.8,2.4],[3.8,2.4],[-4,-3],[4,-3]]},
+  {id:'konten', name:'Studio Konten', short:'Konten', size:[15,11], wall:'#4b2d43', floor:'#6f5968', accent:'#ff8a5c', desc:'Video wall, meja editor, dan meja holder sosial media & marketing.', spots:[[-4.6,2.4],[-1.6,3.1],[1.6,3.1],[4.6,2.4],[0,-0.4]]},
   {id:'analis', name:'Ruang Analis & Audit', short:'Analis & Audit', size:[14,10], wall:'#263f3a', floor:'#52665f', accent:'#52d273', desc:'Meja bundar, papan grafik, dan ruang pemeriksaan bukti.', spots:[[-3.4,1.8],[0,3.1],[3.4,1.8],[-3,-2.8],[3,-2.8]]},
   {id:'pantry', name:'Kitchen / Pantry', short:'Pantry', size:[13,9], wall:'#65543a', floor:'#93805f', accent:'#ffc857', desc:'Dapur kantor dengan dispenser galon dan sentuhan gerobak bakso.', spots:[[-3,2],[0,-2.5],[3.5,2]]},
   {id:'musholla', name:'Prayer Room', short:'Musholla', size:[12,9], wall:'#40584b', floor:'#748a78', accent:'#a7d7c5', desc:'Ruang ibadah sederhana dengan sajadah dan rak kecil.', spots:[[-2.5,1.5],[2.5,1.5],[0,-2.5]]},
@@ -238,12 +248,12 @@ const PRODUCTS = [
   {id:'sukiapps', name:'Suki Apps', color:'#2ec4b6', desc:'Ekosistem utama Suki Apps yang menghubungkan produk, layanan, dan Tim Agen Muse.'},
   {id:'studioweb', name:'Suki Studio Web', color:'#e9c46a', desc:'Studio pembuatan dan pengembangan web di bawah Suki Apps.'},
   {id:'hermes', name:'Hermes Agent by Suki', color:'#6ccff6', desc:'Agen AI Android by Suki untuk percakapan, konektor, dan pekerjaan berbasis tool.'},
-  {id:'office', name:'SukiOffice / Kantor Agen', color:'#52d273', desc:'Kantor virtual pusat untuk 13 agen Muse berperan, ruangan, dan papan tugas.'},
+  {id:'office', name:'SukiOffice / Kantor Agen', color:'#52d273', desc:'Kantor virtual pusat untuk 20 agen roster resmi, ruangan, dan papan tugas.'},
   {id:'edukasi', name:'Suki Edu', color:'#c084fc', desc:'Produk edukasi Suki Apps untuk belajar dan berbagi pengetahuan.'}
 ];
 const STATUSES = {backlog:'Backlog', proses:'Proses', review:'Review', selesai:'Selesai', batal:'Batal'};
 const DEFAULT_TASKS = [
-  {id:'t1', title:'Sahkan blueprint SukiOffice v4', agentId:'direktur', status:'review', priority:'Tinggi'},
+  {id:'t1', title:'Sahkan blueprint SukiOffice', agentId:'direktur', status:'review', priority:'Tinggi'},
   {id:'t2', title:'Susun rekomendasi prioritas kuartal', agentId:'penasihat', status:'proses', priority:'Tinggi'},
   {id:'t3', title:'Bagi pekerjaan pembangunan kantor virtual', agentId:'manajer', status:'proses', priority:'Sedang'},
   {id:'t4', title:'Sinkronkan jadwal serah-terima studio', agentId:'koordinator', status:'backlog', priority:'Sedang'},
@@ -287,9 +297,19 @@ const $ = id => document.getElementById(id);
    Berhasil -> mode LIVE: panel Crew/Tugas/Activity/HUD memakai data feed,
    konfigurasi AGENTS tetap menjadi sumber tampilan 3D (ruangan & warna).
    Gagal -> mode lokal persis seperti sebelumnya (localStorage). */
-const FEED_URL = 'https://mcp-kantor-suki.vercel.app/feed';
+const FEED_URL = '/api/feed'; /* proxy server-side: token (bila ada) hanya di env server */
 let liveMode = false;
 let liveFeed = null;
+let lastFeedAt = null;      /* waktu data live terakhir berhasil diterima */
+let feedError = null;       /* alasan kegagalan terakhir, ditampilkan jujur */
+let pollDelayMs = 30000;    /* polling 30 dtk, backoff s/d 120 dtk saat gagal */
+let pollTimer = null;
+function schedulePoll(){
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(fetchFeed, pollDelayMs);
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) fetchFeed(); });
+window.addEventListener('online',()=>fetchFeed());
 function visibleTasks(){ return (liveMode && liveFeed && Array.isArray(liveFeed.tasks)) ? liveFeed.tasks : store.tasks; }
 function feedAgent(id){ return (liveFeed && Array.isArray(liveFeed.agents)) ? liveFeed.agents.find(a=>a.id===id) || null : null; }
 function liveProsesTitle(agentId){
@@ -299,7 +319,18 @@ function liveProsesTitle(agentId){
 }
 function crewTaskLine(a){
   if(!liveMode) return a.currentTask;
-  return liveProsesTitle(a.id) || (feedAgent(a.id) && feedAgent(a.id).currentTask) || a.currentTask;
+  return liveProsesTitle(a.id) || (feedAgent(a.id) && feedAgent(a.id).currentTask) || 'Belum ada tugas berstatus proses di papan untuk agen ini.';
+}
+function lastActivityOf(agentId){
+  if(!(liveFeed && Array.isArray(liveFeed.activity))) return null;
+  const items=liveFeed.activity.filter(x=>x.agentId===agentId).sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
+  return items[0]||null;
+}
+function effectiveStatus(a){
+  if(!liveMode) return a.status;
+  const fa=feedAgent(a.id);
+  if(!fa || !fa.checkedIn) return 'offline';
+  return liveProsesTitle(a.id) ? 'working' : 'idle';
 }
 function checkedInCount(){ return (liveFeed && Array.isArray(liveFeed.agents)) ? liveFeed.agents.filter(a=>a.checkedIn).length : 0; }
 function feedTimeLabel(iso){
@@ -313,13 +344,15 @@ function applyFeed(){
 }
 function renderModeUI(){
   const badge = $('feedBadge'); if(!badge) return;
-  if(liveMode){
-    badge.innerHTML = '<span class="dot"></span><b>LIVE</b>&nbsp;— MCP Kantor';
+  if(liveMode && !feedError){
+    badge.innerHTML = '<span class="dot"></span><b>LIVE</b>&nbsp;— papan MCP • '+esc(feedTimeLabel(lastFeedAt));
     const form = $('taskForm'); if(form) form.style.display = 'none';
     const note = $('liveNote'); if(note) note.hidden = false;
-    const an = $('activityNote'); if(an) an.textContent = 'Aktivitas asli dari MCP Kantor, terbaru dulu, diperbarui otomatis tiap menit.';
+    const an = $('activityNote'); if(an) an.textContent = 'Aktivitas asli dari MCP Kantor, terbaru dulu, diperbarui otomatis berkala.';
+  } else if(feedError){
+    badge.innerHTML = '<b>OFFLINE</b>&nbsp;— '+esc(feedError)+(lastFeedAt?' • data terakhir '+esc(feedTimeLabel(lastFeedAt)):' • belum pernah tersambung, panel menampilkan data lokal');
   } else {
-    badge.innerHTML = '<b>Mode lokal</b>';
+    badge.innerHTML = '<b>Memuat data papan…</b>';
     const form = $('taskForm'); if(form) form.style.display = '';
     const note = $('liveNote'); if(note) note.hidden = true;
   }
@@ -333,10 +366,16 @@ async function fetchFeed(){
     if(!res.ok) throw new Error('feed HTTP '+res.status);
     const data = await res.json();
     if(!data || data.ok !== true || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) throw new Error('format feed tidak dikenal');
-    liveFeed = data; liveMode = true;
+    liveFeed = data; liveMode = true; feedError = null;
+    lastFeedAt = data.generatedAt || new Date().toISOString();
+    pollDelayMs = 30000;
     applyFeed();
   }catch(e){
-    /* Gagal memuat/refresh: pertahankan mode & data terakhir, jangan ganggu tampilan. */
+    feedError = (e && e.name==='AbortError') ? 'proxy feed timeout' : ('proxy feed gagal: '+((e&&e.message)||'jaringan'));
+    pollDelayMs = Math.min(pollDelayMs*2, 120000);
+    renderModeUI(); updateHUD();
+  } finally {
+    schedulePoll();
   }
 }
 function countsByStatus(){ const c={backlog:0,proses:0,review:0,selesai:0,batal:0}; visibleTasks().forEach(t=>{ if(c[t.status]!==undefined) c[t.status]++; }); return c; }
@@ -344,14 +383,16 @@ function renderCEO(){
   const c=countsByStatus();
   $('ceoCounts').innerHTML = Object.keys(STATUSES).map(k=>`<div class="count"><b>${c[k]}</b><span>${STATUSES[k]}</span></div>`).join('');
   if(liveMode){
-    $('ceoText').textContent = `${visibleTasks().length} tugas asli dari MCP Kantor: ${c.proses} sedang diproses, ${c.review} menunggu review, ${c.selesai} selesai. ${checkedInCount()} dari ${AGENTS.length} agen sudah check-in. Data diperbarui otomatis tiap menit.`;
+    $('ceoText').textContent = `${visibleTasks().length} tugas asli dari MCP Kantor: ${c.proses} sedang diproses, ${c.review} menunggu review, ${c.selesai} selesai. ${checkedInCount()} dari ${(liveFeed.agents||AGENTS).length} agen sudah check-in. Data diperbarui otomatis berkala.`;
     return;
   }
   const blockedAgents=AGENTS.filter(a=>a.status==='blocked').length;
   $('ceoText').textContent = `${store.tasks.length} tugas lokal tercatat: ${c.proses} sedang diproses, ${c.review} menunggu review, ${c.selesai} selesai. ${blockedAgents} agen berstatus blocked. Data ini simulasi lokal dari Kanban perangkat ini.`;
 }
 function renderCrew(){
-  $('crewList').innerHTML = AGENTS.map(a=>{
+  const q=(($('agentSearch')||{}).value||'').trim().toLowerCase();
+  const list=AGENTS.filter(a=>!q || (a.name+' '+a.role+' '+(a.dept||'')+' '+a.id).toLowerCase().includes(q));
+  $('crewList').innerHTML = (list.length?list.map(a=>{
     const fa = liveMode ? feedAgent(a.id) : null;
     const name = fa && fa.name ? fa.name : a.name;
     const role = fa && fa.role ? fa.role : a.role;
@@ -359,11 +400,11 @@ function renderCrew(){
       ? `<span class="status ${fa && fa.checkedIn ? 'working' : 'idle'}">${fa && fa.checkedIn ? 'Check-in' : 'Belum check-in'}</span>`
       : `<span class="status ${a.status}">${statusLabel(a.status)}</span>`;
     return `
-    <button class="agent-card" type="button" data-agent="${a.id}">
+    <button class="agent-card" type="button" data-agent="${a.id}" style="${liveMode && !(fa&&fa.checkedIn)?'opacity:.55':''}">
       <span class="avatar-dot" style="background:${a.shirt}">${esc(a.callsign.split('-')[0])}</span>
       <span><h3>${esc(name)} • ${esc(a.callsign)}</h3><p>${esc(role)} — ${esc(roomById[a.room].name)}<br>${esc(crewTaskLine(a))}</p></span>
       ${pill}
-    </button>`;}).join('');
+    </button>`;}).join(''):'<div class="empty">Tidak ada agen cocok dengan pencarian.</div>');
   document.querySelectorAll('[data-agent]').forEach(btn=>btn.addEventListener('click',()=>focusAgent(btn.dataset.agent,true)));
 }
 function renderTasks(){
@@ -371,7 +412,7 @@ function renderTasks(){
   sel.innerHTML = AGENTS.map(a=>`<option value="${a.id}">${esc(a.name)} — ${esc(a.role)}</option>`).join('');
   $('kanban').innerHTML = Object.keys(STATUSES).map(status=>{
     const tasks=visibleTasks().filter(t=>t.status===status);
-    return `<section class="kcol"><h3>${STATUSES[status]} <span>${tasks.length}</span></h3>${tasks.length?tasks.map(t=>{const a=agentById[t.agentId]||AGENTS[0]; return `
+    return `<section class="kcol"><h3>${STATUSES[status]} <span>${tasks.length}</span></h3>${tasks.length?tasks.map(t=>{const a=agentById[t.agentId]||{id:t.agentId,name:t.agentId||'Tidak dikenal',callsign:'—',role:'Di luar roster 20',room:'lobby',shirt:'#888'}; return `
       <button class="task-card" type="button" data-task="${t.id}"><h4>${esc(t.title)}</h4><div class="task-meta"><span style="border-color:${a.shirt};color:${a.shirt}">${esc(a.name)}</span><span>${esc(t.priority||'Sedang')}</span><span>${esc(roomById[a.room].short)}</span></div></button>`;}).join(''):'<div class="empty">Belum ada tugas</div>'}</section>`;
   }).join('');
   document.querySelectorAll('[data-task]').forEach(btn=>btn.addEventListener('click',()=>openTask(btn.dataset.task)));
@@ -392,12 +433,12 @@ function renderActivity(){
 function renderNav(){
   $('roomNav').innerHTML = ROOMS.map(r=>`<button class="room-btn ${r.id===currentRoom?'active':''}" type="button" data-room="${r.id}">${r.name}</button>`).join('');
   $('miniGrid').innerHTML = ROOMS.map(r=>{const n=AGENTS.filter(a=>a.room===r.id).length; return `<button class="mini-room ${r.id===currentRoom?'active':''}" type="button" data-room="${r.id}">${r.short}<span>${n?`${n} agen`:'Ruang umum'}</span></button>`;}).join('');
-  document.querySelectorAll('[data-room]').forEach(btn=>btn.addEventListener('click',()=>goToRoom(btn.dataset.room,'teleport')));
+  document.querySelectorAll('[data-room]').forEach(btn=>btn.addEventListener('click',()=>goToRoom(btn.dataset.room,'teleport',true)));
   $('hudRoom').textContent = roomById[currentRoom].name;
 }
 function render2D(){
   $('plan2d').innerHTML = `<div class="plan-head"><h2>Denah 2D SukiOffice</h2><p>Mode cadangan yang tetap berfungsi tanpa WebGL. Klik ruangan untuk memilihnya; agen dan tugas memakai data lokal yang sama dengan mode 3D.</p></div><div class="floor-grid">${ROOMS.map(r=>{const agents=AGENTS.filter(a=>a.room===r.id); return `<button class="floor-room ${r.id===currentRoom?'active':''}" type="button" data-room2="${r.id}"><h3>${r.name}</h3><p>${r.desc}</p><div class="floor-agents">${agents.map(a=>`<span style="background:${a.shirt}">${esc(a.callsign)} ${esc(a.role)}</span>`).join('') || '<span style="background:#777">Tidak ada agen tetap</span>'}</div></button>`;}).join('')}</div>`;
-  document.querySelectorAll('[data-room2]').forEach(btn=>btn.addEventListener('click',()=>{ goToRoom(btn.dataset.room2,'denah 2D'); setView('2d'); }));
+  document.querySelectorAll('[data-room2]').forEach(btn=>btn.addEventListener('click',()=>{ goToRoom(btn.dataset.room2,'denah 2D',true); setView('2d'); }));
 }
 function updateHUD(){
   if(liveMode){
@@ -415,14 +456,15 @@ function updateHUD(){
   $('hudRoom').textContent=roomById[currentRoom].name;
   renderCEO();
 }
-function openModal({kicker,title,body,grid=[],actions=[]}){
+function openModal({kicker,title,body,grid=[],actions=[],html=''}){
   $('modalKicker').textContent=kicker; $('modalTitle').textContent=title; $('modalBody').textContent=body;
   $('modalGrid').innerHTML=grid.map(([k,v])=>`<div class="detail"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  $('modalExtra').innerHTML=html;
   const wrap=$('modalActions'); wrap.innerHTML='';
   actions.forEach(a=>{ const b=document.createElement('button'); b.type='button'; b.className=a.primary?'primary':'secondary'; b.textContent=a.label; b.addEventListener('click',a.onClick); wrap.appendChild(b); });
   $('modalBack').classList.add('open');
 }
-function closeModal(){ $('modalBack').classList.remove('open'); }
+function closeModal(){ const key=$('a2aKey'); if(key) key.value=''; $('modalBack').classList.remove('open'); }
 $('modalClose').addEventListener('click',closeModal);
 $('modalBack').addEventListener('click',e=>{ if(e.target===$('modalBack')) closeModal(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
@@ -430,13 +472,62 @@ function openAgent(a){
   selectedAgentId=a.id;
   if(liveMode){
     const fa = feedAgent(a.id);
-    openModal({kicker:'Profil agen', title:`${a.name} • ${a.callsign}`, body:crewTaskLine(a), grid:[['Peran',a.role],['Ruangan',roomById[a.room].name],['Check-in',fa && fa.checkedIn ? `Sudah${fa.lastCheckIn ? ' • terakhir '+feedTimeLabel(fa.lastCheckIn) : ''}` : 'Belum check-in'],['Owner',(fa && fa.owner) || a.owner],['Warna identitas',a.shirt],['Mode data','LIVE — MCP Kantor']], actions:[{label:'Tutup',primary:true,onClick:closeModal}]});
+    const act=lastActivityOf(a.id);
+    openModal({kicker:'Profil agen', title:`${a.name} • ${a.callsign}`, body:crewTaskLine(a),
+      grid:[['Peran',a.role],['Departemen',(fa&&fa.dept)||a.dept||'—'],['Ruangan',roomById[a.room].name],['Status',effectiveStatus(a)],['Check-in',fa && fa.checkedIn ? `Sudah${fa.lastCheckIn ? ' • terakhir '+feedTimeLabel(fa.lastCheckIn) : ''}` : 'Belum check-in'],['Pemilik',(fa && fa.owner) || a.owner],['Aktivitas terakhir',act?String(act.summary||act.kind||'—').slice(0,140):'Belum ada di feed'],['Mode data','LIVE — papan MCP']],
+      html:a2aPanelHtml(a), actions:[{label:'Tutup',primary:true,onClick:closeModal}]});
+    wireA2aPanel(a);
     return;
   }
-  openModal({kicker:'Profil agen', title:`${a.name} • ${a.callsign}`, body:a.currentTask, grid:[['Peran',a.role],['Ruangan',roomById[a.room].name],['Status',statusLabel(a.status)],['Owner',a.owner],['Warna identitas',a.shirt],['Mode data','Konfigurasi lokal']], actions:[{label:'Tutup',primary:true,onClick:closeModal}]});
+  openModal({kicker:'Profil agen', title:`${a.name} • ${a.callsign}`, body:a.currentTask, grid:[['Peran',a.role],['Ruangan',roomById[a.room].name],['Status',statusLabel(a.status)],['Owner',a.owner],['Warna identitas',a.shirt],['Mode data','Konfigurasi lokal']], html:a2aPanelHtml(a), actions:[{label:'Tutup',primary:true,onClick:closeModal}]});
+  wireA2aPanel(a);
+}
+function a2aPanelHtml(a){
+  return `<div class="task-form" style="margin-top:14px"><h3>Kirim task A2A ke ${esc(a.name)}</h3>
+  <p class="section-note">Jalur resmi hub A2A (JSON-RPC message/send, header X-A2A-Key) lewat proxy server-side <b>/api/a2a</b>. Kunci hanya disimpan di sesi browser ini, tidak pernah di-commit. Hub diatur lewat env server A2A_HUB_URL.</p>
+  <input class="field" id="a2aKey" type="password" autocomplete="off" placeholder="X-A2A-Key (input lokal browser)">
+  <textarea class="field" id="a2aText" rows="3" placeholder="Isi task untuk ${esc(a.name)}…"></textarea>
+  <button class="primary" type="button" id="a2aSend">Kirim task A2A</button>
+  <div id="a2aResult" class="section-note" style="margin-top:10px">Belum ada task dikirim dari panel ini.</div></div>`;
+}
+function wireA2aPanel(a){
+  const keyEl=$('a2aKey'), textEl=$('a2aText'), btn=$('a2aSend'), out=$('a2aResult');
+  if(!btn) return;
+  btn.addEventListener('click', async ()=>{
+    const key=keyEl.value.trim(), text=textEl.value.trim();
+    if(!key){ out.textContent='Isi X-A2A-Key dulu (input lokal browser).'; return; }
+    if(!text){ out.textContent='Isi task dulu.'; return; }
+    btn.disabled=true; out.textContent='Mengirim message/send ke hub…';
+    const rpc=async(method,params)=>{
+      const res=await fetch('/api/a2a',{method:'POST',headers:{'Content-Type':'application/json','X-A2A-Key':key},body:JSON.stringify({agentId:a.id,method,params})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data.error||('HTTP '+res.status));
+      return data;
+    };
+    try{
+      const sent=await rpc('message/send',{message:{role:'user',messageId:(crypto.randomUUID?crypto.randomUUID():'msg-'+Date.now()),parts:[{kind:'text',text}]}});
+      const task=(sent.result&&sent.result.task)||sent.result||sent.task||{};
+      const taskId=task.id||task.taskId||null;
+      out.textContent='Task terkirim'+(taskId?(' • id '+taskId):'')+' • status '+((task.status&&task.status.state)||task.state||'submitted')+'. Memantau tasks/get…';
+      if(taskId){
+        for(let i=0;i<10;i++){
+          await new Promise(r=>setTimeout(r,3000));
+          const got=await rpc('tasks/get',{id:taskId});
+          const t=(got.result&&got.result.task)||got.result||got.task||{};
+          const state=(t.status&&t.status.state)||t.state||'—';
+          const arts=t.artifacts||[];
+          const artText=arts.map(x=>(x.parts||[]).map(pt=>pt.text||'').join(' ')).join(' ').trim();
+          out.textContent='Task '+taskId+' • status '+state+(artText?(' • artifact: '+artText.slice(0,500)):'');
+          if(/completed|canceled|failed|rejected/i.test(state)) break;
+        }
+      }
+    }catch(e){
+      out.textContent='Gagal: '+((e&&e.message)||e)+'. Periksa hub A2A dan kunci; tidak ada klaim task terkirim.';
+    }finally{ btn.disabled=false; }
+  });
 }
 function openTask(id){
-  const t=visibleTasks().find(x=>x.id===id); if(!t) return; selectedTaskId=id; const a=agentById[t.agentId]||AGENTS[0];
+  const t=visibleTasks().find(x=>x.id===id); if(!t) return; selectedTaskId=id; const a=agentById[t.agentId]||{id:t.agentId,name:t.agentId||'Tidak dikenal',callsign:'—',role:'Di luar roster 20',room:'lobby',shirt:'#888'};
   if(liveMode){
     openModal({kicker:'Detail tugas — MCP Kantor', title:t.title, body:`Tugas ini dikerjakan oleh ${a.name} (${a.role}) di ${roomById[a.room].name}. Data asli dari MCP Kantor dan tampil-saja di sini — perubahan dilakukan lewat agen pemilik tugas.`, grid:[['Penerima',`${a.name} • ${a.callsign}`],['Status',STATUSES[t.status]||t.status],['Prioritas',t.priority||'Sedang'],['Ruangan',roomById[a.room].name]], actions:[{label:'Tutup',primary:true,onClick:closeModal}]});
     return;
@@ -455,6 +546,16 @@ function focusAgent(id,open=false){
   if(a.room!==currentRoom) goToRoom(a.room,'crew');
   setTimeout(()=>{ focusAvatar(id); showBubble(a,5200); if(open) openAgent(a); }, currentRoom===a.room?60:420);
   logActivity(`Fokus diarahkan ke ${a.name} (${a.role}) di ${roomById[a.room].name}.`);
+}
+const searchEl=$('agentSearch');
+if(searchEl){
+  searchEl.addEventListener('input',renderCrew);
+  searchEl.addEventListener('keydown',e=>{
+    if(e.key!=='Enter') return;
+    const q=searchEl.value.trim().toLowerCase();
+    const a=AGENTS.find(x=>(x.name+' '+x.role+' '+(x.dept||'')).toLowerCase().includes(q));
+    if(a) focusAgent(a.id,true); else toast('Agen tidak ditemukan.');
+  });
 }
 $('taskForm').addEventListener('submit',e=>{
   e.preventDefault();
@@ -488,7 +589,13 @@ function setView(mode){
   if(mode==='2d'){ render2D(); if(tour.on) stopTour(); }
   logActivity(`Tampilan kantor diganti ke mode ${mode.toUpperCase()}.`);
 }
-function goToRoom(roomId,source='navigasi'){
+function openRoomSummary(roomId){
+  const r=roomById[roomId]; if(!r) return;
+  const agents=AGENTS.filter(a=>a.room===roomId);
+  const lines=agents.length?agents.map(a=>`${a.name} (${a.role}) — ${liveMode?effectiveStatus(a):statusLabel(a.status)}`).join(' • '):'Tidak ada agen tetap di ruangan ini.';
+  openModal({kicker:'Ruangan',title:r.name,body:r.desc+' '+lines,grid:[['Agen tetap',String(agents.length)],['Aktif/check-in',String(agents.filter(a=>effectiveStatus(a)==='working'||effectiveStatus(a)==='idle').length)],['Mode data',liveMode?'LIVE — papan MCP':'Lokal/offline']],actions:[{label:'Tutup',primary:true,onClick:closeModal}]});
+}
+function goToRoom(roomId,source='navigasi',summary=false){
   if(!roomById[roomId]) return;
   if(source!=='tur' && tour.on) stopTour();
   const changed=roomId!==currentRoom;
@@ -496,13 +603,12 @@ function goToRoom(roomId,source='navigasi'){
   const fade=$('fade'); fade.classList.add('on');
   setTimeout(()=>{ buildRoom3D(roomId); resetCamera(); fade.classList.remove('on'); }, changed?230:0);
   if(changed) logActivity(`Teleport ke ${roomById[roomId].name} melalui ${source}.`);
+  if(summary) setTimeout(()=>openRoomSummary(roomId),changed?300:60);
 }
 
 /* ---------------- Mesin 3D: Three.js r160, semua aset prosedural ---------------- */
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+/* Three.js dimuat dinamis di init3D(): bila CDN gagal, panel/feed/HUD tetap hidup. */
+let THREE=null, OrbitControls=null, RoomEnvironment=null, GLTFLoader=null;
 
 let scene, camera, renderer, controls, clock;
 let roomGroup=null, avatarGroup=null;
@@ -513,7 +619,8 @@ let bubbleAgent=null, bubbleUntil=0;
 let buildSeq=0;
 let threeReady=false;
 
-const MAT = {
+let MAT=null;
+function initMaterials(){ MAT = {
   white:new THREE.MeshStandardMaterial({color:0xf8f1e5,roughness:.75}),
   dark:new THREE.MeshStandardMaterial({color:0x27211c,roughness:.8}),
   wood:new THREE.MeshStandardMaterial({color:0x8a5a35,roughness:.65}),
@@ -524,7 +631,7 @@ const MAT = {
   plant:new THREE.MeshStandardMaterial({color:0x2f7d4f,roughness:.8}),
   plant2:new THREE.MeshStandardMaterial({color:0x4da167,roughness:.8}),
   skinTones:[0xf1c27d,0xe0ac69,0xc68642,0x8d5524,0xffdbac]
-};
+}; }
 function mat(color,rough=.75,extra={}){ return new THREE.MeshStandardMaterial({color,roughness:rough,...extra}); }
 function box(parent,w,h,d,material,x=0,y=0,z=0,ry=0){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); m.position.set(x,y,z); m.rotation.y=ry; m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
@@ -708,6 +815,7 @@ function createAvatar(agent,index,spot){
   const hair=new THREE.Mesh(new THREE.SphereGeometry(.275,20,12,0,Math.PI*2,0,Math.PI*.48),mat(0x1d1712,.9)); hair.position.y=1.68; hair.scale.set(1,.72,1); g.add(hair);
   function arm(side){ const pivot=new THREE.Group(); pivot.position.set(side*.39,1.28,0); const a=box(pivot,.13,.58,.14,shirt,0,-.25,0); pivot.userData.mesh=a; g.add(pivot); return pivot; }
   const armL=arm(-1), armR=arm(1); const label=makeLabel(agent); g.add(label);
+  if(effectiveStatus(agent)==='offline'){ g.scale.setScalar(.96); label.material.opacity=.5; shirt.transparent=true; shirt.opacity=.45; pants.transparent=true; pants.opacity=.45; }
   g.traverse(o=>{o.userData.agentId=agent.id; if(o.isMesh) interactives.push(o);});
   avatarGroup.add(g);
   const av={agent,group:g,head,torso,armL,armR,legL,legR,label,home:new THREE.Vector3(spot[0],0,spot[1]),target:new THREE.Vector3(spot[0],0,spot[1]),path:[],wait:2+index*1.3,phase:index*1.71,walking:false,model:null,mixer:null,buildSeq};
@@ -742,7 +850,7 @@ function showBubble(agent,ms=4500){
   $('bubble').hidden=false;
 }
 function updateBubble(){
-  if(!bubbleAgent || performance.now()>bubbleUntil || viewMode==='2d'){ $('bubble').hidden=true; return; }
+  if(!threeReady || !bubbleAgent || performance.now()>bubbleUntil || viewMode==='2d'){ $('bubble').hidden=true; return; }
   const av=avatars.find(a=>a.agent.id===bubbleAgent.id); if(!av){ $('bubble').hidden=true; return; }
   const v=new THREE.Vector3(); av.group.getWorldPosition(v); v.y=2.65; v.project(camera); if(v.z>1){ $('bubble').hidden=true; return; }
   const rect=$('stage').getBoundingClientRect(); $('bubble').style.left=((v.x*.5+.5)*rect.width)+'px'; $('bubble').style.top=((-v.y*.5+.5)*rect.height-10)+'px'; $('bubble').hidden=false;
@@ -762,13 +870,13 @@ function animateAvatars(t,dt){
       else { p.x+=dx/dist*speed*dt; p.z+=dz/dist*speed*dt; av.group.rotation.y=Math.atan2(dx,dz); av.legL.rotation.x=Math.sin(t*9+av.phase)*.48; av.legR.rotation.x=-Math.sin(t*9+av.phase)*.48; }
     } else {
       av.wait-=dt; av.legL.rotation.x*=0.82; av.legR.rotation.x*=0.82;
-      if(av.wait<=0 && av.agent.status!=='blocked') pickAvatarTarget(av);
+      if(av.wait<=0 && effectiveStatus(av.agent)!=='blocked' && effectiveStatus(av.agent)!=='offline') pickAvatarTarget(av);
       av.group.rotation.y=Math.sin(t*.25+av.phase)*.18;
     }
     av.torso.scale.y=1+Math.sin(t*2+av.phase)*.018;
-    if(av.agent.status==='working' && !av.walking){ av.armL.rotation.x=-.78+Math.sin(t*8+av.phase)*.13; av.armR.rotation.x=-.78-Math.sin(t*8+av.phase)*.13; }
-    else if(av.agent.status==='meeting'){ av.head.rotation.x=Math.sin(t*1.5+av.phase)*.09; av.armL.rotation.x=-.18+Math.sin(t*1.5+av.phase)*.05; av.armR.rotation.x=-.18; }
-    else if(av.agent.status==='blocked'){ av.head.rotation.x=.18; av.armL.rotation.x=.08; av.armR.rotation.x=.08; }
+    if(effectiveStatus(av.agent)==='working' && !av.walking){ av.armL.rotation.x=-.78+Math.sin(t*8+av.phase)*.13; av.armR.rotation.x=-.78-Math.sin(t*8+av.phase)*.13; }
+    else if(effectiveStatus(av.agent)==='meeting'){ av.head.rotation.x=Math.sin(t*1.5+av.phase)*.09; av.armL.rotation.x=-.18+Math.sin(t*1.5+av.phase)*.05; av.armR.rotation.x=-.18; }
+    else if(effectiveStatus(av.agent)==='blocked'){ av.head.rotation.x=.18; av.armL.rotation.x=.08; av.armR.rotation.x=.08; }
     else { av.armL.rotation.x=Math.sin(t*1.4+av.phase)*.06; av.armR.rotation.x=-Math.sin(t*1.4+av.phase)*.06; av.head.rotation.x=0; }
     if(i===0 && Math.floor(t)%9===0 && !bubbleAgent) showBubble(av.agent,3200);
   });
@@ -793,6 +901,7 @@ function updateModelStatus(){
   el.innerHTML = loadedModelIds.size ? `<b>Model 3D</b>&nbsp;${loadedModelIds.size} GLB aktif` : '<b>Model 3D</b>&nbsp;prosedural';
 }
 function tryLoadModel(av){
+  if(!GLTFLoader) return;
   try{
     if(!gltfLoader) gltfLoader=new GLTFLoader();
     const seq=av.buildSeq;
@@ -910,12 +1019,24 @@ function snapshot(){
     toast('Foto kantor tersimpan.');
   });
 }
-function init3D(){
+async function init3D(){
   const container=$('scene');
   try{
-    renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+    THREE=await import('three');
+    ({OrbitControls}=await import('three/addons/controls/OrbitControls.js'));
+    ({RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js'));
+    ({GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'));
+    initMaterials();
+  }catch(e){
+    console.warn('Three.js CDN gagal dimuat; panel dan data live tetap jalan',e);
+    toast('3D gagal dimuat (CDN) — panel & data live tetap jalan, mode 2D aktif.');
+    setView('2d');
+    return;
+  }
+  try{
+    renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'default'});
   }catch(e){ console.warn('WebGL gagal',e); setView('2d'); return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)); renderer.setSize(container.clientWidth,container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5)); /* batas A5s */ renderer.setSize(container.clientWidth,container.clientHeight);
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
   container.appendChild(renderer.domElement);
   scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x171512,18,38);
@@ -923,7 +1044,7 @@ function init3D(){
   camera=new THREE.PerspectiveCamera(46,container.clientWidth/container.clientHeight,.1,100);
   controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.dampingFactor=.06; controls.maxPolarAngle=Math.PI*.49; controls.minDistance=2.6; controls.maxDistance=19;
   const hemi=new THREE.HemisphereLight(0xfff2df,0x3a2d22,1.6); scene.add(hemi);
-  const sun=new THREE.DirectionalLight(0xffe2b0,2.2); sun.position.set(5,9,6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+  const sun=new THREE.DirectionalLight(0xffe2b0,2.2); sun.position.set(5,9,6); sun.castShadow=true; sun.shadow.mapSize.set(512,512); /* shadow ringan A5s */ scene.add(sun);
   const warm=new THREE.PointLight(0xff8a5c,18,14,1.8); warm.position.set(0,3,2); scene.add(warm);
   clock=new THREE.Clock(); threeReady=true;
   window.__sukiSetSceneTheme=theme=>{ if(!scene) return; scene.background=new THREE.Color(theme==='light'?0xf3ead9:0x171512); scene.fog.color.set(theme==='light'?0xf3ead9:0x171512); };
@@ -961,14 +1082,14 @@ function init3D(){
 /* ---------------- Inisialisasi ---------------- */
 applyTheme();
 renderCrew(); renderTasks(); renderActivity(); renderNav(); render2D(); updateHUD();
-if(store.activity.length===0) logActivity('SukiOffice v4 dibuka. Data Crew, Kanban, dan log berjalan lokal di perangkat ini.');
-init3D();
+if(store.activity.length===0) logActivity('SukiOffice v6 dibuka. Data Crew, Kanban, dan log berjalan lokal di perangkat ini.');
 setView(viewMode);
-if(!threeReady) setView('2d');
+init3D().then(()=>{ if(!threeReady) setView('2d'); });
 renderModeUI();
+window.__sukiOffice={get liveMode(){return liveMode},get feedError(){return feedError},get lastFeedAt(){return lastFeedAt},get agents(){return AGENTS.length},get threeReady(){return threeReady},fetchFeed};
 fetchFeed();
 renderTicker();
-setInterval(fetchFeed, 60000);
+/* polling terjadwal dengan backoff di dalam fetchFeed */
 </script>
 </body>
 </html>
